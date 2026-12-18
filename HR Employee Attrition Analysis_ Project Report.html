@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HR Employee Attrition Analysis: Project Report</title>
+<meta name="claude:search" content="A written project report on predicting and explaining employee attrition using the public IBM HR Analytics dataset of 1,470 employees. It covers data preparation, exploratory charts, decision tree, SVM and XGBoost models, K-Means employee segments, results tables and HR recommendations. Also known as an HR analytics or people analytics case study.">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d2b2f;--muted:#5b6b70;--card:#fff;--line:#dfe3e2;--acc:#1f6f78;--hot:#c2410c;--soft:#e8f1f1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1719;--fg:#e6eceb;--muted:#9fb0b3;--card:#162124;--line:#27363a;--acc:#5fb9c3;--hot:#fb923c;--soft:#1a2b2e}}
+:root[data-theme="dark"]{--bg:#0f1719;--fg:#e6eceb;--muted:#9fb0b3;--card:#162124;--line:#27363a;--acc:#5fb9c3;--hot:#fb923c;--soft:#1a2b2e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Georgia,"Times New Roman",serif}
+main{max-width:820px;margin:0 auto;padding:28px 20px 64px}
+h1,h2,h3,.l,.v,th,.kpi b,nav,.meta{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+h1{font-size:2rem;line-height:1.2;margin:.2em 0 .3em}
+h2{font-size:1.35rem;margin:2.2em 0 .5em;padding-bottom:.25em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.05rem;margin:1.6em 0 .3em;color:var(--acc)}
+.meta{color:var(--muted);font-size:.9rem}
+nav{background:var(--soft);border-radius:10px;padding:12px 16px;font-size:.9rem;margin:20px 0}
+nav a{color:var(--acc);text-decoration:none;margin-right:12px;white-space:nowrap;display:inline-block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:1.5rem;color:var(--acc)}.kpi span{font-size:.82rem;color:var(--muted);font-family:system-ui,sans-serif}
+.note{background:var(--soft);border-left:4px solid var(--acc);padding:10px 14px;border-radius:0 8px 8px 0;margin:16px 0}
+.wrap{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:520px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}th{background:var(--soft)}td.n,th.n{text-align:right}
+tr.best td{font-weight:700}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:14px 0}
+.fig p{margin:.2em 0 .6em;font-size:.88rem;color:var(--muted);font-family:system-ui,sans-serif}
+.bars .r{display:grid;grid-template-columns:minmax(110px,170px) 1fr minmax(70px,auto);gap:8px;align-items:center;margin:5px 0;font-size:.85rem}
+.t{background:var(--soft);border-radius:5px;height:14px;overflow:hidden}.t i{display:block;height:100%;background:var(--acc);border-radius:5px}.t i.hot{background:var(--hot)}
+.v small{color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:4px}
+li{margin:.25em 0}
+@media print{nav{display:none}body{background:#fff;color:#000}}
+</style></head><body><main>
+<div class="meta">Project report · Python · scikit-learn · XGBoost</div>
+<h1>HR Employee Attrition Analysis</h1>
+<div class="meta">Prepared by Satya Praveen Kumar Reddy Yalla · December 2026 · Dataset: IBM HR Analytics Employee Attrition &amp; Performance (public sample data)</div>
+<nav><a href="#summary">Summary</a><a href="#data">Data</a><a href="#method">Method</a><a href="#eda">Exploration</a><a href="#models">Models</a><a href="#segments">Segments</a><a href="#actions">Recommendations</a><a href="#limits">Limitations</a><a href="#repro">Reproducibility</a></nav>
+
+<h2 id="summary">1. Executive summary</h2>
+<p>This project asks two questions: <em>which employees are most likely to leave</em>, and <em>what separates them from those who stay</em>. Using 1,470 employee records, I prepared the data, explored attrition patterns, compared four supervised models and grouped employees into four segments with K-Means.</p>
+<div class="kpis"><div class="kpi"><b>16.1%</b><span>of employees left (237 of 1,470)</span></div><div class="kpi"><b>30.5% vs 10.4%</b><span>attrition with vs without overtime</span></div><div class="kpi"><b>0.79</b><span>best ROC-AUC on held-out test set</span></div><div class="kpi"><b>~40%</b><span>attrition in the highest-risk segment</span></div></div>
+<ul><li>Overtime, low income, young age, single status, no stock options and frequent travel are all linked to higher attrition.</li>
+<li>Predicting individual leavers is hard: the best models reach ROC-AUC of about 0.79, and a simple logistic regression performs almost as well as XGBoost.</li>
+<li>The most useful output is the segmentation: an early-career, low-income, short-tenure group of 83 employees leaves at about 40%, against 5.6% for the senior, highly paid group.</li></ul>
+
+<h2 id="data">2. Data</h2>
+<p>The dataset has 1,470 rows and 35 columns covering demographics, role, pay, satisfaction scores, tenure and travel. The target is <code>Attrition</code> (Yes/No). It is a public sample dataset created by IBM for analytics practice, not records from a real company.</p>
+<ul><li><b>Quality checks:</b> no missing values and no duplicate rows.</li>
+<li><b>Removed columns:</b> <code>EmployeeCount</code>, <code>StandardHours</code> and <code>Over18</code> (constant values) and <code>EmployeeNumber</code> (an ID).</li>
+<li><b>Class imbalance:</b> 237 leavers against 1,233 stayers, so plain accuracy is misleading. A model that predicts “stays” for everyone scores about 84%.</li>
+<li><b>Encoding:</b> categorical fields were one-hot encoded, giving 44 model features.</li></ul>
+
+<h2 id="method">3. Method</h2>
+<ol><li><b>Single stratified split:</b> 80% training and 20% test (294 employees, 47 leavers), fixed seed. The test set is not touched until final scoring.</li>
+<li><b>Pipeline per model:</b> standard scaling, then SMOTE oversampling, then the classifier. SMOTE runs only on training folds, so no synthetic or test information leaks into evaluation.</li>
+<li><b>Tuning:</b> grid search with 5-fold stratified cross-validation, optimising F1 for the leaver class.</li>
+<li><b>Models:</b> logistic regression (baseline), decision tree, SVM with RBF kernel and XGBoost.</li>
+<li><b>Metrics:</b> precision, recall, F1 and ROC-AUC on the test set, plus cross-validated AUC on training data.</li>
+<li><b>Segmentation:</b> K-Means on all scaled features, without using the attrition label. Attrition rates were compared across clusters afterwards.</li></ol>
+<div class="note"><b>Why not report accuracy alone?</b> With 16% leavers, accuracy rewards ignoring them. Recall (how many leavers are caught), precision (how many alerts are right) and ROC-AUC (ranking quality) describe usefulness better. Tests were also kept on genuinely unseen data. Scores near 98% accuracy on this dataset usually point to train/test leakage rather than a better model.</div>
+
+<h2 id="eda">4. What the data shows</h2>
+<p>Each bar is the percentage of employees in that group who left (overall rate 16.1%). Orange bars are above 20%.</p>
+<div class="two"><div class="fig"><p>Overtime</p><div class="bars"><div class="r"><span class="l">No overtime</span><span class="t"><i style="width:26.0%"></i></span><span class="v">10.4%<small> n=1054</small></span></div><div class="r"><span class="l">Overtime</span><span class="t"><i class="hot" style="width:76.2%"></i></span><span class="v">30.5%<small> n=416</small></span></div></div></div><div class="fig"><p>Age band</p><div class="bars"><div class="r"><span class="l">Up to 25</span><span class="t"><i class="hot" style="width:89.5%"></i></span><span class="v">35.8%<small> n=123</small></span></div><div class="r"><span class="l">26–35</span><span class="t"><i style="width:47.8%"></i></span><span class="v">19.1%<small> n=606</small></span></div><div class="r"><span class="l">36–45</span><span class="t"><i style="width:23.0%"></i></span><span class="v">9.2%<small> n=468</small></span></div><div class="r"><span class="l">46+</span><span class="t"><i style="width:31.2%"></i></span><span class="v">12.5%<small> n=273</small></span></div></div></div>
+<div class="fig"><p>Monthly income quartile</p><div class="bars"><div class="r"><span class="l">Lowest quartile</span><span class="t"><i class="hot" style="width:73.2%"></i></span><span class="v">29.3%<small> n=369</small></span></div><div class="r"><span class="l">Q2</span><span class="t"><i style="width:35.5%"></i></span><span class="v">14.2%<small> n=366</small></span></div><div class="r"><span class="l">Q3</span><span class="t"><i style="width:26.5%"></i></span><span class="v">10.6%<small> n=367</small></span></div><div class="r"><span class="l">Highest quartile</span><span class="t"><i style="width:25.8%"></i></span><span class="v">10.3%<small> n=368</small></span></div></div></div><div class="fig"><p>Marital status</p><div class="bars"><div class="r"><span class="l">Single</span><span class="t"><i class="hot" style="width:63.7%"></i></span><span class="v">25.5%<small> n=470</small></span></div><div class="r"><span class="l">Married</span><span class="t"><i style="width:31.2%"></i></span><span class="v">12.5%<small> n=673</small></span></div><div class="r"><span class="l">Divorced</span><span class="t"><i style="width:25.2%"></i></span><span class="v">10.1%<small> n=327</small></span></div></div></div>
+<div class="fig"><p>Business travel</p><div class="bars"><div class="r"><span class="l">Non-travel</span><span class="t"><i style="width:20.0%"></i></span><span class="v">8.0%<small> n=150</small></span></div><div class="r"><span class="l">Travel rarely</span><span class="t"><i style="width:37.5%"></i></span><span class="v">15.0%<small> n=1043</small></span></div><div class="r"><span class="l">Travel frequently</span><span class="t"><i class="hot" style="width:62.2%"></i></span><span class="v">24.9%<small> n=277</small></span></div></div></div><div class="fig"><p>Stock option level 0 / 1 / 2 / 3</p><div class="bars"><div class="r"><span class="l">Level 0</span><span class="t"><i class="hot" style="width:61.0%"></i></span><span class="v">24.4%<small> n=631</small></span></div><div class="r"><span class="l">Level 1</span><span class="t"><i style="width:23.5%"></i></span><span class="v">9.4%<small> n=596</small></span></div><div class="r"><span class="l">Level 2</span><span class="t"><i style="width:19.0%"></i></span><span class="v">7.6%<small> n=158</small></span></div><div class="r"><span class="l">Level 3</span><span class="t"><i style="width:44.0%"></i></span><span class="v">17.6%<small> n=85</small></span></div></div></div></div>
+<div class="fig"><p>Attrition by job role</p><div class="bars"><div class="r"><span class="l">Sales Representative</span><span class="t"><i class="hot" style="width:88.4%"></i></span><span class="v">39.8%<small> n=83</small></span></div><div class="r"><span class="l">Laboratory Technician</span><span class="t"><i class="hot" style="width:53.1%"></i></span><span class="v">23.9%<small> n=259</small></span></div><div class="r"><span class="l">Human Resources</span><span class="t"><i class="hot" style="width:51.3%"></i></span><span class="v">23.1%<small> n=52</small></span></div><div class="r"><span class="l">Sales Executive</span><span class="t"><i style="width:38.9%"></i></span><span class="v">17.5%<small> n=326</small></span></div><div class="r"><span class="l">Research Scientist</span><span class="t"><i style="width:35.8%"></i></span><span class="v">16.1%<small> n=292</small></span></div><div class="r"><span class="l">Healthcare Rep.</span><span class="t"><i style="width:15.3%"></i></span><span class="v">6.9%<small> n=131</small></span></div><div class="r"><span class="l">Manufacturing Director</span><span class="t"><i style="width:15.3%"></i></span><span class="v">6.9%<small> n=145</small></span></div><div class="r"><span class="l">Manager</span><span class="t"><i style="width:10.9%"></i></span><span class="v">4.9%<small> n=102</small></span></div><div class="r"><span class="l">Research Director</span><span class="t"><i style="width:5.6%"></i></span><span class="v">2.5%<small> n=80</small></span></div></div></div>
+<p>Sales Representatives (39.8%) and employees aged 25 or under (35.8%) stand out. Senior roles such as Research Director (2.5%) and Manager (4.9%) rarely leave. Level 3 stock options show 17.6%, but that group has only 85 people, so read it with caution.</p>
+
+<h2 id="models">5. Model results</h2>
+<p>Scores on the 294-employee test set, which includes 47 leavers.</p>
+<div class="wrap"><table><tr><th>Model</th><th class="n">Accuracy</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">ROC-AUC</th></tr>
+<tr><td>Logistic regression (baseline)</td><td class="n">0.776</td><td class="n">0.373</td><td class="n">0.596</td><td class="n">0.459</td><td class="n">0.785</td></tr>
+<tr><td>Decision tree (depth 4)</td><td class="n">0.769</td><td class="n">0.343</td><td class="n">0.489</td><td class="n">0.404</td><td class="n">0.654</td></tr>
+<tr><td>SVM (RBF, C = 0.5)</td><td class="n">0.813</td><td class="n">0.431</td><td class="n">0.532</td><td class="n">0.476</td><td class="n">0.765</td></tr>
+<tr class="best"><td>XGBoost (depth 3, 150 trees)</td><td class="n">0.867</td><td class="n">0.700</td><td class="n">0.298</td><td class="n">0.418</td><td class="n">0.793</td></tr></table></div>
+<h3>Reading the results</h3>
+<ul><li><b>XGBoost</b> ranks employees best (AUC 0.793) and is the most precise: 14 of its 20 “will leave” flags were correct. It still missed 33 of the 47 leavers (recall 0.30).</li>
+<li><b>SVM</b> has the best F1 (0.476) and catches more leavers, at the cost of more false alarms.</li>
+<li><b>Decision tree</b> is the easiest to explain but the weakest at ranking (AUC 0.65).</li>
+<li><b>The baseline matters:</b> logistic regression is within 0.01 AUC of XGBoost, so extra complexity buys little here.</li></ul>
+<h3>XGBoost feature importance (top 10)</h3>
+<div class="fig"><p>Relative importance (higher = used more by the model)</p><div class="bars"><div class="r"><span class="l">OverTime (Yes)</span><span class="t"><i style="width:93.6%"></i></span><span class="v">10.3</span></div><div class="r"><span class="l">StockOptionLevel</span><span class="t"><i style="width:72.7%"></i></span><span class="v">8.0</span></div><div class="r"><span class="l">YearsWithCurrManager</span><span class="t"><i style="width:67.3%"></i></span><span class="v">7.4</span></div><div class="r"><span class="l">JobSatisfaction</span><span class="t"><i style="width:48.2%"></i></span><span class="v">5.3</span></div><div class="r"><span class="l">JobLevel</span><span class="t"><i style="width:44.5%"></i></span><span class="v">4.9</span></div><div class="r"><span class="l">MaritalStatus (Single)</span><span class="t"><i style="width:41.8%"></i></span><span class="v">4.6</span></div><div class="r"><span class="l">TotalWorkingYears</span><span class="t"><i style="width:34.5%"></i></span><span class="v">3.8</span></div><div class="r"><span class="l">JobRole (Sales Exec.)</span><span class="t"><i style="width:34.5%"></i></span><span class="v">3.8</span></div><div class="r"><span class="l">Education</span><span class="t"><i style="width:31.8%"></i></span><span class="v">3.5</span></div><div class="r"><span class="l">EnvironmentSatisfaction</span><span class="t"><i style="width:30.0%"></i></span><span class="v">3.3</span></div></div></div>
+<p>Importance shows what the model uses, not what causes attrition. It is consistent with the exploration, led by overtime, stock options and time with the current manager.</p>
+
+<h2 id="segments">6. Employee segments (K-Means, k = 4)</h2>
+<p>Clusters were formed without the attrition label. Silhouette scores were low for every k (about 0.09 to 0.12), so the groups overlap and should be treated as a rough guide.</p>
+<div class="wrap"><table><tr><th>Segment</th><th class="n">Employees</th><th class="n">Attrition</th><th class="n">Avg age</th><th class="n">Avg income</th><th class="n">Avg tenure (yrs)</th><th class="n">Avg job level</th></tr>
+<tr><td>0 · Mid-career core</td><td class="n">819</td><td class="n">16.5%</td><td class="n">35.0</td><td class="n">4,174</td><td class="n">5.3</td><td class="n">1.5</td></tr>
+<tr><td>1 · Established mid-level</td><td class="n">319</td><td class="n">17.2%</td><td class="n">36.5</td><td class="n">6,794</td><td class="n">7.2</td><td class="n">2.3</td></tr>
+<tr><td>2 · Senior, high pay</td><td class="n">249</td><td class="n">5.6%</td><td class="n">46.0</td><td class="n">15,083</td><td class="n">13.8</td><td class="n">3.9</td></tr>
+<tr class="best"><td>3 · Early-career, low pay</td><td class="n">83</td><td class="n">39.8%</td><td class="n">30.4</td><td class="n">2,626</td><td class="n">2.9</td><td class="n">1.1</td></tr></table></div>
+
+<h2 id="actions">7. Recommendations</h2>
+<ol><li><b>Review overtime.</b> Employees working overtime leave at three times the rate of others. Check workload, staffing and overtime caps first, especially in Sales and lab roles.</li>
+<li><b>Focus retention on early-career staff.</b> Pay review, clear progression and mentoring for junior, low-income employees (segment 3) address the highest-risk group.</li>
+<li><b>Look at manager relationships.</b> Years with the current manager is a leading driver, so check in on employees after a manager change.</li>
+<li><b>Review stock option eligibility.</b> Employees with no stock options leave at 24.4%, against about 8–9% at levels 1 and 2.</li>
+<li><b>Use the model as a ranking aid, not a verdict.</b> It should prioritise conversations, never decide anything about an individual. Track recall and precision over time.</li></ol>
+
+<h2 id="limits">8. Limitations</h2>
+<ul><li>The data is a synthetic IBM sample, so patterns may not hold in a real organisation.</li>
+<li>The test set has only 47 leavers, so metrics move noticeably with a different split.</li>
+<li>The data is a single snapshot with no dates, so it cannot show how attrition changes over time.</li>
+<li>Associations are not causes. Overtime may signal workload or other factors.</li>
+<li>Using such a model on real employees needs privacy, fairness and governance review.</li></ul>
+<h3>Next steps</h3>
+<p>Repeated cross-validation for tighter estimates, threshold tuning to trade recall against precision, SHAP explanations, and a Power BI dashboard of the segments.</p>
+
+<h2 id="repro">9. Reproducibility</h2>
+<p>Python 3.12 with pandas, scikit-learn 1.9, imbalanced-learn 0.14 and XGBoost 3.4, with a fixed random seed of 42. The script <code>hr_attrition_analysis.py</code> reproduces every table above from the public IBM dataset file.</p>
+</main></body></html>
